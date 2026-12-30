@@ -283,6 +283,8 @@ void Match::addPMDetection(
 
     wcs->toWorld(d->xpix, d->ypix, d->xw, d->yw);
     auto dwdp = wcs->dWorlddPix(d->xpix, d->ypix);
+    // The covariance is for ra*cos(dec), but the derivative is with respect to ra.
+    dwdp.col(0) /= cos(d->ypix * WCS_UNIT);
 
     // Fill in the PM central values
     d->pmMean[astrometry::X0] = d->xw;
