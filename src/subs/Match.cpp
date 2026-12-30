@@ -1710,7 +1710,8 @@ int CoordAlign::sigmaClip(double sigThresh, bool doReserved, bool clipEntireMatc
 
 double CoordAlign::chisqDOF(int &dof, double &maxDeviate, bool doReserved) const {
     dof = 0;
-    maxDeviate = 0.;
+    // Match::chisq updates the maximum, so each thread needs its own.
+    double maxDeviateSquared = 0.;
     double chisq = 0.;
 
 #ifdef _OPENMP
@@ -1721,16 +1722,17 @@ double CoordAlign::chisqDOF(int &dof, double &maxDeviate, bool doReserved) const
     vector<Match *> mvec(n);
     std::transform(mlist.begin(), mlist.end(), mvec.begin(),
                    [](std::unique_ptr<Match> const & m){return m.get();});
-#pragma omp parallel for schedule(dynamic, chunk) reduction(+ : dof) reduction(+ : chisq)
+#pragma omp parallel for schedule(dynamic, chunk) reduction(+ : dof) reduction(+ : chisq) \
+        reduction(max : maxDeviateSquared)
     for (auto ii = 0; ii < n; ++ii) {
         auto i = mvec[ii];
 #else
     for (auto const &i : mlist) {
 #endif
         if (doReserved ^ i->getReserved()) continue;
-        chisq += i->chisq(dof, maxDeviate);
+        chisq += i->chisq(dof, maxDeviateSquared);
     }
-    maxDeviate = sqrt(maxDeviate);
+    maxDeviate = sqrt(maxDeviateSquared);
     if (!doReserved) dof -= pmc.nParams();
     return chisq;
 }
