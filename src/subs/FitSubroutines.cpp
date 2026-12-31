@@ -1109,6 +1109,10 @@ void Astro::fillDetection(Astro::Detection &d, const Exposure &e,
             cerr << " ---" << endl;
             throw AstrometryError("Invalid number of xyErrKeys passed to fillDetection");
         }
+        if (e.instrument == REF_INSTRUMENT) {
+            // The positions of reference catalogs are RA and Dec, and their errors are for ra*cos(dec).
+            dwdp.col(0) /= cos(d.ypix * WCS_UNIT);
+        }
         cov = dwdp * cov * dwdp.transpose();  // Note this converts to world units (degrees)
         cov += e.astrometricCovariance;
         d.invCov = cov.inverse();
